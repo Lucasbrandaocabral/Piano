@@ -1,0 +1,8 @@
+{
+    "C2": "1", "C#2": "shift+1", "D2": "2", "D#2": "shift+2", "E2": "3", "F2": "4", "F#2": "shift+4", "G2": "5", "G#2": "shift+5", "A2": "6", "A#2": "shift+6", "B2": "7",
+    "C3": "8", "C#3": "shift+8", "D3": "9", "D#3": "shift+9", "E3": "0", "F3": "q", "F#3": "shift+q", "G3": "w", "G#3": "shift+w", "A3": "e", "A#3": "shift+e", "B3": "r",
+    "C4": "t", "C#4": "shift+t", "D4": "y", "D#4": "shift+y", "E4": "u", "F4": "i", "F#4": "shift+i", "G4": "o", "G#4": "shift+o", "A4": "p", "A#4": "shift+p", "B4": "a",
+    "C5": "s", "C#5": "shift+s", "D5": "d", "D#5": "shift+d", "E5": "f", "F5": "g", "F#5": "shift+g", "G5": "h", "G#5": "shift+h", "A5": "j", "A#5": "shift+j", "B5": "k",
+    "C6": "l", "C#6": "shift+l", "D6": "z", "D#6": "shift+z", "E6": "x", "F6": "c", "F#6": "shift+c", "G6": "v", "G#6": "shift+v", "A6": "b", "A#6": "shift+b", "B6": "n",
+    "C7": "m"
+}
