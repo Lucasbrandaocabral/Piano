@@ -14,6 +14,7 @@ from typing import Optional
 
 import customtkinter as ctk
 
+from src.core.arranger import Arranger, MODE_BALANCED, MODE_FULL, MODE_MELODY
 from src.core.midi_reader import MidiReader, Song
 from src.core.player import MidiPlayer, PlayerState
 from src.ui.settings_window import SettingsWindow
@@ -54,6 +55,14 @@ STATE_COLORS = {
 
 FONT_FAMILY = "Segoe UI"
 
+#: Rótulos amigáveis -> modo interno do arranjador.
+MODE_LABELS = {
+    "Inteligente": MODE_BALANCED,
+    "Só melodia": MODE_MELODY,
+    "Completo": MODE_FULL,
+}
+LABEL_BY_MODE = {mode: label for label, mode in MODE_LABELS.items()}
+
 
 class MainWindow(ctk.CTk):
     """Janela principal da aplicação."""
@@ -63,6 +72,8 @@ class MainWindow(ctk.CTk):
         self._config = config
         self._player = player
         self._reader = MidiReader()
+        self._arranger = Arranger()
+        self._raw_song: Optional[Song] = None
         self._song: Optional[Song] = None
         self._hotkey_handles: list = []
 
@@ -189,7 +200,7 @@ class MainWindow(ctk.CTk):
         self._section_label(card, "Música", 0)
 
         inner = ctk.CTkFrame(card, fg_color="transparent")
-        inner.grid(row=1, column=0, sticky="ew", padx=20, pady=(6, 18))
+        inner.grid(row=1, column=0, sticky="ew", padx=20, pady=(6, 10))
         inner.grid_columnconfigure(0, weight=1)
 
         self.file_label = ctk.CTkLabel(
@@ -213,6 +224,31 @@ class MainWindow(ctk.CTk):
             text_color="#04130a",
             command=self._choose_file,
         ).grid(row=0, column=1, sticky="e")
+
+        # Seletor de arranjo inteligente.
+        arrange_row = ctk.CTkFrame(card, fg_color="transparent")
+        arrange_row.grid(row=2, column=0, sticky="ew", padx=20, pady=(0, 16))
+
+        ctk.CTkLabel(
+            arrange_row, text="🧠  Arranjo", font=self.font_small,
+            text_color=COLOR_SUBTEXT,
+        ).grid(row=0, column=0, padx=(0, 12))
+
+        current_label = LABEL_BY_MODE.get(
+            self._config.get("smart_mode", MODE_BALANCED), "Inteligente"
+        )
+        self.mode_selector = ctk.CTkSegmentedButton(
+            arrange_row,
+            values=list(MODE_LABELS.keys()),
+            command=self._on_mode_change,
+            font=self.font_small,
+            selected_color=ACCENT,
+            selected_hover_color=ACCENT_HOVER,
+            unselected_color=NEUTRAL,
+            unselected_hover_color=NEUTRAL_HOVER,
+        )
+        self.mode_selector.set(current_label)
+        self.mode_selector.grid(row=0, column=1, sticky="w")
 
     # -- Card: Informações --------------------------------------------- #
     def _build_info_card(self, parent: ctk.CTkBaseClass, row: int) -> None:
@@ -366,26 +402,45 @@ class MainWindow(ctk.CTk):
         self._load_song(Path(path))
 
     def _load_song(self, path: Path) -> None:
-        """Lê o arquivo, atualiza as informações e prepara o player."""
+        """Lê o arquivo MIDI original e aplica o arranjo selecionado."""
         try:
-            song = self._reader.read(path)
+            raw = self._reader.read(path)
         except (FileNotFoundError, ValueError) as exc:
             logger.error("Erro ao carregar MIDI: %s", exc)
             self.file_label.configure(text=f"Erro: {exc}", text_color=DANGER)
             return
 
+        self._raw_song = raw
+        self._config.set("last_directory", str(path.parent))
+        self.file_label.configure(text=path.name, text_color=COLOR_TEXT)
+        self._refresh_arrangement()
+
+    def _refresh_arrangement(self) -> None:
+        """Arranja a música carregada conforme o modo atual e atualiza a UI."""
+        if self._raw_song is None:
+            return
+        mode = self._config.get("smart_mode", MODE_BALANCED)
+        song = self._arranger.arrange(self._raw_song, mode)
         self._song = song
         self._player.set_song(song)
-        self._config.set("last_directory", str(path.parent))
 
-        self.file_label.configure(text=path.name, text_color=COLOR_TEXT)
+        notes_text = str(song.note_count)
+        if mode != MODE_FULL and song.note_count != self._raw_song.note_count:
+            notes_text = f"{song.note_count}  ({self._raw_song.note_count})"
+
         self.info_name.configure(text=self._ellipsize(song.name, 18))
-        self.info_notes.configure(text=str(song.note_count))
+        self.info_notes.configure(text=notes_text)
         self.info_duration.configure(text=self._format_time(song.duration))
         self.info_bpm.configure(text=f"{song.bpm:g}")
         self.time_total.configure(text=self._format_time(song.duration))
         self.time_current.configure(text="00:00")
         self.progress_bar.set(0.0)
+
+    def _on_mode_change(self, label: str) -> None:
+        """Troca o modo de arranjo, persiste a escolha e re-arranja a música."""
+        mode = MODE_LABELS.get(label, MODE_BALANCED)
+        self._config.set("smart_mode", mode)
+        self._refresh_arrangement()
 
     def _on_play(self) -> None:
         if self._song is None:

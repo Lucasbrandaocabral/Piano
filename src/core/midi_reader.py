@@ -103,6 +103,10 @@ class MidiReader:
             elif message.type == "track_name" and track_name is None:
                 name = message.name.strip()
                 track_name = name or None
+            elif message.type in ("note_on", "note_off") and message.channel == 9:
+                # Canal 10 (índice 9) é percussão: notas não-melódicas que viram
+                # ruído no piano. Descartadas já na leitura.
+                continue
             elif message.type == "note_on" and message.velocity > 0:
                 events.append(NoteEvent("on", message.note, message.velocity, abs_time))
                 note_count += 1

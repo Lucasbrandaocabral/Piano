@@ -30,6 +30,7 @@ class ConfigManager:
         "last_directory": "",
         "speed": 1.0,
         "loop": False,
+        "smart_mode": "balanced",
         "transpose_out_of_range": True,
         "keyboard_backend": "keyboard",
         "tap_duration": 0.0,
