@@ -1,0 +1,6 @@
+# Dependências para gerar o executável (.exe) — não são necessárias para
+# apenas rodar o programa pelo código-fonte.
+-r requirements.txt
+
+pyinstaller>=6.10        # Empacotador: transforma o projeto num .exe único
+pillow>=10.3             # Usada pelo CustomTkinter (CTkImage) e pelo ícone
