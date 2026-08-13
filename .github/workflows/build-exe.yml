@@ -1,0 +1,72 @@
+name: Build EXE (Windows)
+
+# Gera o AutoPianoPlayer.exe numa máquina Windows do GitHub. O executável fica
+# disponível como artefato da execução e, quando a tag começa com "v", também
+# é anexado a uma release.
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+    paths-ignore:
+      - "**/*.md"
+  pull_request:
+    branches: ["main"]
+    paths-ignore:
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
+
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Empacotar com PyInstaller
+        run: pyinstaller AutoPianoPlayer.spec --noconfirm --clean
+
+      - name: Conferir se o executável saiu
+        shell: pwsh
+        run: |
+          $exe = "dist/AutoPianoPlayer.exe"
+          if (-not (Test-Path $exe)) { throw "Executável não foi gerado." }
+          "{0} — {1:N1} MB" -f $exe, ((Get-Item $exe).Length / 1MB)
+
+      - name: Publicar artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoPianoPlayer-windows
+          path: dist/AutoPianoPlayer.exe
+          if-no-files-found: error
+
+      - name: Anexar à release (somente em tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Auto Piano Player $tag" --generate-notes
+          }
+          gh release upload $tag dist/AutoPianoPlayer.exe --clobber

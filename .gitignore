@@ -6,6 +6,11 @@ __pycache__/
 venv/
 env/
 
+# Build do executável (PyInstaller)
+build/
+dist/
+.venv-build/
+
 # Logs e configurações locais (o app recria sozinho)
 logs/
 config/settings.json

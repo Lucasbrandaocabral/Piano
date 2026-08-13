@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from src.utils.logger import get_logger
+from src.utils.paths import resource_path, user_data_path
 
 logger = get_logger("config")
 
@@ -20,7 +21,9 @@ logger = get_logger("config")
 class ConfigManager:
     """Lê e escreve as preferências do usuário e o mapa de teclas."""
 
-    ROOT: Path = Path(__file__).resolve().parents[2]
+    # Rodando pelo código-fonte, ROOT é a raiz do projeto; empacotado como
+    # .exe, é a pasta gravável ao lado do executável (ver src/utils/paths.py).
+    ROOT: Path = user_data_path()
     CONFIG_DIR: Path = ROOT / "config"
     SETTINGS_FILE: Path = CONFIG_DIR / "settings.json"
 
@@ -110,10 +113,23 @@ class ConfigManager:
             except (json.JSONDecodeError, OSError) as exc:
                 logger.warning("Falha ao ler keymap (%s); usando padrão.", exc)
 
+        keymap = self._bundled_keymap()
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._write_json(path, self.DEFAULT_KEYMAP)
-        logger.info("keymap.json criado com layout padrão.")
-        return dict(self.DEFAULT_KEYMAP)
+        self._write_json(path, keymap)
+        logger.info("keymap.json criado com layout padrão em %s", path)
+        return keymap
+
+    @staticmethod
+    def _bundled_keymap() -> Dict[str, str]:
+        """Layout padrão que acompanha o programa (embutido no .exe)."""
+        bundled = resource_path("config", "keymap.json")
+        try:
+            data = json.loads(bundled.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data:
+                return {str(k): str(v) for k, v in data.items()}
+        except (json.JSONDecodeError, OSError, ValueError) as exc:
+            logger.warning("Keymap embutido indisponível (%s).", exc)
+        return dict(ConfigManager.DEFAULT_KEYMAP)
 
     def reload_keymap(self) -> Dict[str, str]:
         """Recarrega o keymap do disco (após edição externa ou troca de arquivo)."""

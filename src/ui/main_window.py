@@ -20,6 +20,7 @@ from src.core.player import MidiPlayer, PlayerState
 from src.ui.settings_window import SettingsWindow
 from src.utils.config_manager import ConfigManager
 from src.utils.logger import get_logger
+from src.utils.paths import resource_path
 
 logger = get_logger("ui")
 
@@ -98,10 +99,28 @@ class MainWindow(ctk.CTk):
         self.geometry("980x660")
         self.minsize(860, 600)
         self.configure(fg_color=COLOR_BG)
+        self._apply_icon()
 
         self.grid_columnconfigure(0, weight=0)  # Sidebar
         self.grid_columnconfigure(1, weight=1)  # Conteúdo
         self.grid_rowconfigure(0, weight=1)
+
+    def _apply_icon(self) -> None:
+        """Aplica o ícone da janela/barra de tarefas, se disponível."""
+        icon = resource_path("assets", "icons", "app.ico")
+        if not icon.exists():
+            return
+        def _set() -> None:
+            try:
+                # .ico só é aceito pelo Tk no Windows; nos demais é ignorado.
+                self.iconbitmap(str(icon))
+            except Exception as exc:  # pragma: no cover - depende da plataforma.
+                logger.debug("Não foi possível aplicar o ícone da janela: %s", exc)
+
+        _set()
+        # O CustomTkinter reaplica o próprio ícone logo após criar a janela;
+        # reagendar garante que o nosso é o que fica.
+        self.after(300, _set)
 
     def _init_fonts(self) -> None:
         """Pré-instancia as fontes usadas na interface."""

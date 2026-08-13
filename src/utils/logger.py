@@ -11,10 +11,11 @@ import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-# Raiz do projeto (.../AutoPiano). Este arquivo está em src/utils/logger.py,
-# portanto dois níveis acima de "src" chegamos à raiz.
-_ROOT: Path = Path(__file__).resolve().parents[2]
-_LOG_DIR: Path = _ROOT / "logs"
+from src.utils.paths import user_data_path
+
+# Rodando pelo código-fonte, é a raiz do projeto; empacotado como .exe, é a
+# pasta gravável ao lado do executável (ver src/utils/paths.py).
+_LOG_DIR: Path = user_data_path("logs")
 _LOG_FILE: Path = _LOG_DIR / "auto_piano.log"
 
 _ROOT_LOGGER_NAME = "autopiano"
@@ -50,14 +51,18 @@ def setup_logging(level: int = logging.INFO) -> None:
     )
     file_handler.setFormatter(formatter)
 
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(formatter)
-
     logger = logging.getLogger(_ROOT_LOGGER_NAME)
     logger.setLevel(level)
     logger.handlers.clear()
     logger.addHandler(file_handler)
-    logger.addHandler(console_handler)
+
+    # No .exe em modo janela não existe console: sys.stderr é None e criar um
+    # StreamHandler apontando pra ele quebraria todo log subsequente.
+    if sys.stderr is not None:
+        console_handler = logging.StreamHandler()
+        console_handler.setFormatter(formatter)
+        logger.addHandler(console_handler)
+
     logger.propagate = False
 
     _configured = True
